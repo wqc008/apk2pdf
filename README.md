@@ -5,6 +5,32 @@
 **一个 PDF，里面真的装着 Android 安装包。** 把 `.apk` / `.xapk` 的每个 APK 以标准 PDF 附件（`/Names /EmbeddedFiles`）内嵌，点击页面按钮会调用 Acrobat 的 `exportDataObject({cName, nLaunch:2})` 或 `Launch` 动作，把 APK 释放到系统临时目录并交给注册的 `.apk` 处理程序。**全程离线：没有 `/URI`、没有 `/GoToR`、没有 `launchURL`，不会跳转浏览器；没有 `/OpenAction`、没有 `/AA`、没有文档级脚本，不点就不会发生任何事。**
 
 > **English TL;DR** — `apk2pdf` embeds every APK of an `.apk` / `.xapk` bundle into a PDF as standard embedded files, then wires four user-initiated triggers: a `Link` annotation running `this.exportDataObject({cName, nLaunch:2})`, a `Link` annotation with a `/Launch` action pointing at the embedded FileSpec, `FileAttachment` paperclip annotations with a vector appearance stream, and the plain `/EmbeddedFiles` attachment panel. It is fully offline (zero `/URI` or external actions), never auto-executes, detects `requiredSplitTypes` in split APKs, and verifies byte-exact round-trips with four independent PDF parsers (pikepdf, pypdf, MuPDF, PDFium). AI-assisted code; review before use. Tested on Windows with Chrome 159.0.8154.109 (APKPure XAPK) and an Android 15 emulator.
+>
+> **Known limitations** — it only works in real PDF readers that honour annotations/embedded files: note-taking apps such as Huawei Notes flatten the page and ignore every attachment, Android readers do not run `exportDataObject`/`Launch`, split APKs (e.g. Chrome) can never be installed from a single tap (`INSTALL_FAILED_MISSING_SPLIT`), 32-bit-only APKs fail on 64-bit-only devices, and managed/kiosk devices block installs by policy. See [§0 局限条件](#0-局限条件known-limitations先读) before trying it.
+
+---
+
+## 0. 局限条件（Known Limitations，先读）
+
+> 这一节记录**实际使用中会直接导致「点了没反应 / 装不上」的条件**，以及本项目**明确不做**的事。很多失败不是 PDF 写错了，而是下面这些前置条件不满足——再改多少版 PDF 也不会变。
+
+| # | 局限条件 | 实际表现 | 说明 / 出路 |
+|---|---|---|---|
+| 1 | **笔记类应用**（华为笔记、OneNote 等）导入 PDF | 页面变成静态底图或图片，回形针、按钮全部点不了 | 笔记 App 不解析 PDF 注解与附件层；**任何 PDF 特性（附件、Portfolio、JS、Launch）都绕不过**。请改用真正的 PDF 阅读器 |
+| 2 | **受管控设备**：学校 / 单位 MDM、应用白名单、单应用 kiosk、家长控制、纯净模式 | 阅读器 / 安装器装不上，或安装被策略拦截 | 本项目**不提供任何绕过管控的方法**；合规做法是找管理员加白名单或由后台推送安装 |
+| 3 | **Android 端 PDF 阅读器**（Acrobat Android、WPS、Foxit…） | 基本不执行 `exportDataObject` / `Launch`，只能通过附件面板保存文件 | 手机 / 平板上 PDF 只是「附件容器」：先导出 APK，再用 SAI / APKPure 安装；「点按钮直接启动」只在桌面 Acrobat 成立 |
+| 4 | **Split APK**（Chrome 及大多数 App Bundle 应用） | 单装 base 报 `INSTALL_FAILED_MISSING_SPLIT` | 必须把全部 APK 一起交给 XAPK 安装器（SAI / APKPure）或 `adb install-multiple`；**只有单 APK 才可能「点一下进安装器」** |
+| 5 | **纯 64 位设备 + 32 位 APK** | `INSTALL_FAILED_NO_MATCHING_ABIS` | 本例 Chrome 包仅含 `armeabi-v7a`；需换 arm64 包或换设备（`adb shell getprop ro.product.cpu.abilist` 可查） |
+| 6 | **桌面端不是 Adobe Acrobat**（Chrome / Edge / Firefox / macOS 预览） | 不执行 JS 与 Launch；Chrome / Edge 仅能在工具栏回形针里下载附件 | 完整「点击启动」需 Acrobat Reader，并在 首选项 → 信任管理器 勾选「允许打开非 PDF 文件附件」 |
+| 7 | **同包名应用已存在**（不同签名或更高版本） | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 或 `INSTALL_FAILED_VERSION_DOWNGRADE` | 先卸载旧版；系统预装或被管控的应用可能无法卸载 |
+| 8 | **文件体积** | 精简版 83 MB、完整版 166 MB | 低内存设备或老旧阅读器可能打开缓慢；仓库不存放生成物，APK 需自备 |
+| 9 | **字体** | 非 Windows 环境找不到中文字体时脚本直接报错退出 | 安装思源黑体 / 文泉驿等，或改 `register_fonts()` 的候选路径 |
+
+### 验证范围（诚实声明）
+
+- **已验证**：附件与源文件逐字节一致（pikepdf / pypdf / MuPDF / PDFium 四个独立解析器回读 SHA-256，qpdf 语法检查 0 警告）；PDF 内无 `/URI`、`/GoToR`、外部 `Launch`、`/OpenAction`、`/AA`；Android 15 模拟器上 base 单装 → `INSTALL_FAILED_MISSING_SPLIT`，四包 `install-multiple` → 通过拆分校验后因 x86_64 模拟器无 32 位 ARM 报 `NO_MATCHING_ABIS`；三页版式经 120 DPI 渲染逐页检查。
+- **未验证（环境所限）**：没有在真机 Adobe Acrobat（Windows / macOS）上实际点完「安全确认 → 释放临时文件 → 启动 `.apk` 处理程序」全流程，该行为依据 Adobe 官方 JS API 文档（`exportDataObject` 的 `nLaunch:2` 语义）与 PDF 规范；也没有在真机 Android 阅读器上完成「保存附件 → 调起安装器」的端到端点击测试。欢迎在 Issue 里反馈各阅读器的实测结果。
+- **明确不做**：绕过阅读器安全确认、绕过设备管控 / 应用白名单、伪装文件名或图标、自动执行、利用阅读器漏洞、任何外部链接。
 
 ---
 
@@ -167,6 +193,13 @@ qpdf 语法检查 ok（警告 0 条）；/OpenAction 存在: False
 另：单 APK 演示（`1.21.0_..._earphone.apk`，arm64-v8a）在模拟器 `adb install` 成功，并用同一脚本生成了 19.4 MB 的演示 PDF，验证了非 Split 路径的排版与校验。
 
 ## 8. 兼容性与限制（重要，请先读）
+
+> 完整的「局限条件」清单见 [§0](#0-局限条件known-limitations先读)。这里补充各端的实际行为细节。
+
+**先排除两类「一定不行」的场景**
+
+- **笔记类应用（实测反馈：华为笔记 / HarmonyOS 3.0）**：导入 PDF 后页面被当作底图 / 图片，回形针与按钮都不响应，也不会被识别为文件。笔记 App 不实现 PDF 注解与附件层，换任何 PDF 写法都无效；请改用 PDF 阅读器，或直接在电脑上处理。
+- **受限设备（学校 / 单位管控、应用白名单、单应用模式、家长控制、纯净模式）**：阅读器与安装器无法安装，或安装被策略拦截。请找管理员加白名单 / 后台推送；本项目不提供绕过方法。
 
 **桌面 Acrobat（Windows / macOS）——唯一完整支持点击启动的阅读器**
 
