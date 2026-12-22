@@ -1,0 +1,8 @@
+# 生成 PDF（必需）
+reportlab>=4.0
+pikepdf>=9.0
+
+# --verify 四解析器回读校验（可选；不装则只做 pikepdf 校验）
+pypdf>=5.0
+pymupdf>=1.24
+pypdfium2>=4.30

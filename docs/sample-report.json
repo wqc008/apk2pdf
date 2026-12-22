@@ -1,0 +1,70 @@
+{
+  "file": "output\\Chrome_159.0.8154.109_PDF_Installer.pdf",
+  "size": 83015811,
+  "checks": [
+    {
+      "key": "chrome.apk",
+      "size": 8462543,
+      "sha256": "7e10c6bb27c60c68c0e5f0c6c38cd8119c48c1a846cce5998269662927725c42",
+      "pikepdf_ok": true,
+      "pypdf_ok": true,
+      "mupdf_ok": true,
+      "pdfium_ok": true
+    },
+    {
+      "key": "com.android.chrome.apk",
+      "size": 126916954,
+      "sha256": "0c84dbb9df2199d073232d8f8217bde5f14c5bfcd13671d442a510ca8edb474b",
+      "pikepdf_ok": true,
+      "pypdf_ok": true,
+      "mupdf_ok": true,
+      "pdfium_ok": true
+    },
+    {
+      "key": "config.en.apk",
+      "size": 308008,
+      "sha256": "a96fbce9d363e295148f4104bb8ea18eea39496d9d76b97304aa86c2a7bad055",
+      "pikepdf_ok": true,
+      "pypdf_ok": true,
+      "mupdf_ok": true,
+      "pdfium_ok": true
+    },
+    {
+      "key": "manifest.json",
+      "size": 2708,
+      "sha256": "a7ea445c55e76c3c1ec2da4aafd6d2a575f517cbe23ae9233874bb5efe33fafd",
+      "pikepdf_ok": true,
+      "pypdf_ok": true,
+      "mupdf_ok": true,
+      "pdfium_ok": true
+    },
+    {
+      "key": "on_demand.apk",
+      "size": 6988263,
+      "sha256": "dc0dd298a8b2c04eada4555b9b8e1fd8e42e59f4aa69933ed8f67c5861213110",
+      "pikepdf_ok": true,
+      "pypdf_ok": true,
+      "mupdf_ok": true,
+      "pdfium_ok": true
+    }
+  ],
+  "annotations": {
+    "page1": {
+      "Link": 3
+    },
+    "page2": {
+      "FileAttachment": 5,
+      "Link": 4
+    },
+    "page3": {}
+  },
+  "page_mode": "/UseAttachments",
+  "open_action_present": false,
+  "pdf_version": "1.7",
+  "qpdf_syntax": "ok",
+  "qpdf_warnings": 0,
+  "pypdf_attachment_count": 5,
+  "mupdf_attachment_count": 5,
+  "pdfium_attachment_count": 5,
+  "all_ok": true
+}
